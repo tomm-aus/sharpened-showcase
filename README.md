@@ -58,13 +58,14 @@ The first Christmas on Sharpened, from mid November to 24 December:
 | Special requests | 138 |
 | Most orders in one hour | 62 |
 | Orders packed over the two biggest days | 531 |
+| Requests handled since mid November | more than 600,000 |
 | Median server response on the busiest day | 60 ms |
 
-The response time is measured at our servers for Australian traffic, with cached files left out. It does not include the customer's connection.
+The request count is everything that reached us, including staff and bots. The response time is measured at our servers for Australian traffic, with cached files left out. It does not include the customer's connection.
 
 ## How it is built
 
-![Architecture: visitors reach Cloudflare, a tunnel links it to the private network, and an edge router sends them to the shop website, admin or operations portal. Those use a Rust API with PostgreSQL and Redis. A Rust worker handles background jobs.](images/architecture.jpg)
+![Architecture: visitors reach Cloudflare, a tunnel links it to the private network, and an edge router sends them to the shop website, admin or operations portal. Those use a Rust API with PostgreSQL and Redis. A Rust worker handles background jobs. The backend connects to AWS for email, SMS and encryption keys, and to payment providers, shop systems and file storage.](images/architecture.jpg)
 
 **The tunnel is the front door.** The apps in this picture have no public port. The edge router opens a connection out to Cloudflare, and every visitor comes in through that connection. One tunnel serves every shop, so a shop can bring its own domain without a new server.
 
@@ -75,15 +76,35 @@ The marketing site, [sharpened.com.au](https://sharpened.com.au), is separate an
 - **Backend:** Rust, with gRPC and Protocol Buffers. The same definitions generate the Rust and TypeScript types, so the apps and the API cannot drift apart.
 - **Frontend:** TypeScript and React, in one repository with the backend.
 - **Data:** PostgreSQL. Each shop's data is kept apart by the database itself with row level security, and not only by application code.
-- **Tests:** more than 4,000 automated tests. The backend tests run against a real database.
+- **Tests:** the backend tests run against a real database, not a fake one.
 - **Size:** about 200,000 lines of Rust and 290,000 of TypeScript, not counting generated code.
 
-### Decisions worth a mention
+## The parts we're proud of
 
-- **Money is whole cents and weight is whole grams.** No decimals to round in the wrong direction.
-- **The estimate and the final price are separate.** The original order stays on record after it is weighed.
-- **Isolation fails closed.** A query with no shop set returns nothing.
-- **Slow work leaves the request.** Emails, texts and reports go to a queue, so a slow provider does not hold up a checkout.
+**One front door, many shops.** A request comes through the tunnel and our edge router picks the app from the web address. The backend then works out which shop the address belongs to, and pins the database session to that shop. From there, a query can only see that shop's data. If no shop is set, it sees nothing.
+
+**Every secret has its own lock.** Each stored payment credential is encrypted with its own key, and AWS KMS locks that key. Each one only opens for the shop it belongs to.
+
+**Payment providers are swappable.** Each provider implements the same small Rust trait: begin a payment, then verify it. We do not take the browser's word that a payment worked, or a webhook's. The backend asks the provider before it records anything. Money goes straight to the shop.
+
+**An order and its email cannot disagree.** The job queue lives in the same PostgreSQL database as the orders, so both save together or not at all. Workers hold a job on a short lease. If one dies, another picks the job up, and failed jobs wait longer between tries.
+
+**The compiler is on the team.** We use Rust's types to keep shops apart, so a whole class of mistakes does not build. Tests catch new API calls that skip our access rules.
+
+**It reads what people type.** "6 lamb shanks" in a special request becomes a count the shop can add up, with no AI and no form to fill in.
+
+**A new shop sets itself up.** The worker creates its web addresses, email identity, DNS records and bot protection, one step at a time. A step that fails can run again.
+
+**Money is whole cents and weight is whole grams.** The estimate stays on record after the item is weighed, so everyone can see what changed.
+
+### By the numbers
+
+| | |
+|---|---|
+| API methods | 339, across 35 services |
+| Rust crates | 29 |
+| Database migrations | 111 |
+| Automated tests | more than 4,000 |
 
 ## About
 
