@@ -61,7 +61,7 @@ The first Christmas on Sharpened, from mid November to 24 December:
 | Requests handled since mid November | more than 600,000 |
 | Median server response on the busiest day | 60 ms |
 
-The request count is everything that reached us, including staff and bots. The response time is measured at our servers for Australian traffic, with cached files left out. It does not include the customer's connection.
+The request count is everything that reached Sharpened, including staff and bots. The response time is measured at my servers for Australian traffic, with cached files left out. It does not include the customer's connection.
 
 ## How it is built
 
@@ -79,17 +79,17 @@ The marketing site, [sharpened.com.au](https://sharpened.com.au), is separate an
 - **Tests:** the backend tests run against a real database, not a fake one.
 - **Size:** about 200,000 lines of Rust and 290,000 of TypeScript, not counting generated code.
 
-## The parts we're proud of
+## The parts I'm proud of
 
-**One front door, many shops.** A request comes through the tunnel and our edge router picks the app from the web address. The backend then works out which shop the address belongs to, and pins the database session to that shop. From there, a query can only see that shop's data. If no shop is set, it sees nothing.
+**One front door, many shops.** A request comes through the tunnel and my edge router picks the app from the web address. The backend then works out which shop the address belongs to, and pins the database session to that shop. From there, a query can only see that shop's data. If no shop is set, it sees nothing.
 
 **Every secret has its own lock.** Each stored payment credential is encrypted with its own key, and AWS KMS locks that key. Each one only opens for the shop it belongs to.
 
-**Payment providers are swappable.** Each provider implements the same small Rust trait: begin a payment, then verify it. We do not take the browser's word that a payment worked, or a webhook's. The backend asks the provider before it records anything. Money goes straight to the shop.
+**Payment providers are swappable.** Each provider implements the same small Rust trait: begin a payment, then verify it. I do not take the browser's word that a payment worked, or a webhook's. The backend asks the provider before it records anything. Money goes straight to the shop.
 
 **An order and its email cannot disagree.** The job queue lives in the same PostgreSQL database as the orders, so both save together or not at all. Workers hold a job on a short lease. If one dies, another picks the job up, and failed jobs wait longer between tries.
 
-**The compiler is on the team.** We use Rust's types to keep shops apart, so a whole class of mistakes does not build. Tests catch new API calls that skip our access rules.
+**The compiler is on the team.** I use Rust's types to keep shops apart, so a whole class of mistakes does not build. Tests catch new API calls that skip my access rules.
 
 **It reads what people type.** "6 lamb shanks" in a special request becomes a count the shop can add up, with no AI and no form to fill in.
 
