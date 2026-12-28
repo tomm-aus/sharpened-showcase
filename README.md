@@ -64,16 +64,13 @@ The response time is measured at our servers for Australian traffic, with cached
 
 ## How it is built
 
-```mermaid
-flowchart LR
-  S[Shop website<br/>Next.js] --> A
-  M[Shop admin and counter<br/>TanStack Start] --> A
-  O[Operations portal<br/>TanStack Start] --> A
-  A[API<br/>Rust, gRPC] --> P[(PostgreSQL)]
-  A --> R[(Redis)]
-  W[Background worker<br/>Rust] --> P
-  W --> N[Email and SMS]
-```
+![Architecture: visitors reach Cloudflare, a tunnel links it to the private network, and an edge router sends them to the shop website, admin or operations portal. Those use a Rust API with PostgreSQL and Redis. A Rust worker handles background jobs.](images/architecture.jpg)
+
+**The tunnel is the front door.** The apps in this picture have no public port. The edge router opens a connection out to Cloudflare, and every visitor comes in through that connection. One tunnel serves every shop, so a shop can bring its own domain without a new server.
+
+**Slow work has its own service.** The worker sends the emails and texts, builds the reports and checks refunds. The API also talks to the payment providers and to file storage.
+
+The marketing site, [sharpened.com.au](https://sharpened.com.au), is separate and is not in the diagram.
 
 - **Backend:** Rust, with gRPC and Protocol Buffers. The same definitions generate the Rust and TypeScript types, so the apps and the API cannot drift apart.
 - **Frontend:** TypeScript and React, in one repository with the backend.
